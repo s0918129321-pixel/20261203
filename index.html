@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<!-- 宣告文件類型為 HTML5 -->
+<html lang="zh-Hant">
+<head>
+  <!-- 設定字元編碼為 UTF-8，確保繁體中文正常顯示 -->
+  <meta charset="UTF-8" />
+  <!-- 設定行動裝置與桌機視窗縮放比例 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 設定網頁標題 -->
+  <title>Three.js 平台瀑布與 101 島嶼玩家冒險</title>
+  <style>
+    /* 消除頁面預設邊距並隱藏捲軸，讓 3D 畫布填滿整個視窗 */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #bce6ff;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+    /* 讓畫布以區塊元素呈現並占滿全螢幕 */
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* 遊戲開始設定遮罩面板 */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    /* 角色設定卡片樣式 */
+    #setup-card {
+      width: 360px;
+      max-width: 92vw;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+      color: #1e293b;
+    }
+    #setup-card h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      text-align: center;
+      color: #0f172a;
+    }
+    .form-row {
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .form-row label {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .form-row input[type="text"] {
+      flex: 1;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .form-row input[type="color"] {
+      width: 48px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .toggle-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 14px 0 18px;
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    #start-btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #start-btn:hover {
+      background: #0369a1;
+    }
+    /* 左上角提示與狀態列 */
+    #hud-tip {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      pointer-events: none;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 遊戲開始前的玩家外觀與名稱設定面板 -->
+  <div id="start-overlay">
+    <div id="setup-card">
+      <h2>建立你的玩家角色</h2>
+      <div class="form-row">
+        <label for="player-name">玩家名稱</label>
+        <input id="player-name" type="text" maxlength="12" value="探險家" placeholder="輸入名稱" />
+      </div>
+      <div class="form-row">
+        <label for="shirt-color">上衣顏色</label>
+        <input id="shirt-color" type="color" value="#2563eb" />
+      </div>
+      <div class="form-row">
+        <label for="hair-color">頭髮顏色</label>
+        <input id="hair-color" type="color" value="#3b2314" />
+      </div>
+      <div class="toggle-group">
+        <label class="toggle-item">
+          <span>是否戴格子（格紋帽飾）</span>
+          <input id="wear-plaid" type="checkbox" checked />
+        </label>
+        <label class="toggle-item">
+          <span>是否背背包</span>
+          <input id="wear-backpack" type="checkbox" checked />
+        </label>
+        <label class="toggle-item">
+          <span>是否帶著寵物</span>
+          <input id="with-pet" type="checkbox" checked />
+        </label>
+      </div>
+      <button id="start-btn" type="button">開始遊戲</button>
+    </div>
+  </div>
+
+  <!-- 遊戲進行中的提示列 -->
+  <div id="hud-tip"></div>
+
+  <!-- 引入 Three.js 核心函式庫 -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <!-- 引入 OrbitControls 控制器，支援滑鼠拖曳旋轉與滾輪縮放 -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- 引入 3D 場景建構與物件動畫邏輯（scene.js） -->
+  <script src="scene.js"></script>
+  <!-- 引入玩家系統、點擊移動、碰撞檢測與主迴圈邏輯（sketch.js） -->
+  <script src="sketch.js"></script>
+</body>
+</html>
